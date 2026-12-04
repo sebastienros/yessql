@@ -18,6 +18,7 @@
         <LangVersion>8</LangVersion>
     </PropertyGroup>
     <ItemGroup>
+        <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.23" />
         <ProjectReference Include="..\..\src\YesSql.Core\YesSql.Core.csproj" />
         <ProjectReference Include="..\..\src\YesSql.Provider.SqlServer\YesSql.Provider.SqlServer.csproj" />
         <ProjectReference Include="..\..\src\YesSql.Provider.Sqlite\YesSql.Provider.Sqlite.csproj" />
