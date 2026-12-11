@@ -30,7 +30,7 @@
         <PackageReference Include="Testcontainers.MySql" Version="4.17.0" />
         <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
         <PackageReference Include="Testcontainers.MsSql" Version="4.17.0" />
-        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
+        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
     </ItemGroup>
 
     <ItemGroup>
