@@ -16,6 +16,9 @@ namespace YesSql.Provider
 
         protected static Dictionary<Type, DbType> _propertyTypes;
 
+        public virtual string LikeOperator => " like ";
+        public virtual string NotLikeOperator => " not like ";
+
         public DbType ToDbType(Type type)
         {
             DbType dbType;
