@@ -63,6 +63,7 @@ namespace YesSql.Tests
             }
             else
             {
+                _configuration = CreateConfiguration();
                 _store = await StoreFactory.CreateAndInitializeAsync(_configuration);
                 await _store.InitializeCollectionAsync("Col1");
                 _store.TypeNames[typeof(Person)] = "People";
@@ -1924,8 +1925,7 @@ namespace YesSql.Tests
             }
         }
 
-        [Fact]
-        public async Task ShouldQueryWithLike()
+        protected async Task SetupShouldQueryWithLikeAsync()
         {
             _store.RegisterIndexes<PersonAgeIndexProvider>();
 
@@ -1950,7 +1950,13 @@ namespace YesSql.Tests
 
                 await session.SaveChangesAsync();
             }
+        }
 
+        [Fact]
+        public async Task ShouldQueryWithLike()
+        {
+            await SetupShouldQueryWithLikeAsync();
+            
             await using (var session = _store.CreateSession())
             {
                 Assert.Equal(2, await session.Query<Person, PersonByAge>().Where(x => x.Name.IsLike("%l%")).CountAsync());

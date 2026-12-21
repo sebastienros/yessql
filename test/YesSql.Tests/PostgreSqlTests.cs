@@ -1,6 +1,8 @@
 using Npgsql;
+using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
+using Xunit.v3;
 using YesSql.Provider.PostgreSql;
 using YesSql.Sql;
 using YesSql.Tests.Fixtures;
@@ -28,8 +30,12 @@ namespace YesSql.Tests
 
         protected override IConfiguration CreateConfiguration()
         {
+            var test = TestContext.Current.Test as XunitTest;
+            var useCaseInsensitiveLike = test?.TestMethod.MethodName != nameof(ShouldQueryWithLikeCheckCaseSensitivity) ||
+                test.TestMethodArguments[0] as bool? == true;
+            
             return new Configuration()
-                .UsePostgreSql(ConnectionStringBuilder.ConnectionString, "BabyYoda")
+                .UsePostgreSql(ConnectionStringBuilder.ConnectionString, "BabyYoda", useCaseInsensitiveLike)
                 .SetTablePrefix(TablePrefix)
                 .UseBlockIdGenerator()
                 .WithThreadSafetyChecks()
@@ -165,6 +171,25 @@ namespace YesSql.Tests
                 var builder = new SchemaBuilder(store.Configuration, transaction);
                 await builder.DropMapIndexTableAsync<PersonByName>();
                 await transaction.CommitAsync();
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task ShouldQueryWithLikeCheckCaseSensitivity(bool useCaseInsensitiveLike)
+        {
+            await SetupShouldQueryWithLikeAsync();
+            
+            await using (var session = _store.CreateSession())
+            {
+                var results = await session
+                    .Query<Person, PersonByAge>()
+                    .Where(x => x.Name.Contains("BILL"))
+                    .ListAsync();
+
+                var expected = useCaseInsensitiveLike ? new[] { "Gates" } : []; 
+                Assert.Equal(expected, results.Select(item => item.Lastname).ToArray());
             }
         }
     }

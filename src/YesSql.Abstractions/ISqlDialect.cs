@@ -256,6 +256,16 @@ namespace YesSql
         string DefaultValuesInsert { get; }
 
         /// <summary>
+        /// Gets the <c>LIKE</c> statement.
+        /// </summary>
+        string LikeOperator { get; }
+
+        /// <summary>
+        /// Gets the <c>NOT LIKE</c> statement.
+        /// </summary>
+        string NotLikeOperator { get; }
+
+        /// <summary>
         /// Adds the pagination SQL statements.
         /// </summary>
         void Page(ISqlBuilder sqlBuilder, string offset, string limit);

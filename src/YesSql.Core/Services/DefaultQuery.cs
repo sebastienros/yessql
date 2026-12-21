@@ -194,7 +194,7 @@ namespace YesSql.Services
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Object);
-                builder.Append(" like ");
+                builder.Append(dialect.LikeOperator);
                 query.ConvertFragment(builder, expression.Arguments[0]);
                 var parameter = query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName];
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = parameter.ToString() + "%";
@@ -205,7 +205,7 @@ namespace YesSql.Services
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Object);
-                builder.Append(" like ");
+                builder.Append(dialect.LikeOperator);
                 query.ConvertFragment(builder, expression.Arguments[0]);
                 var parameter = query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName];
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = "%" + parameter.ToString();
@@ -217,7 +217,7 @@ namespace YesSql.Services
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Object);
-                builder.Append(" like ");
+                builder.Append(dialect.LikeOperator);
                 query.ConvertFragment(builder, expression.Arguments[0]);
                 var parameter = query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName];
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = "%" + parameter.ToString() + "%";
@@ -228,7 +228,7 @@ namespace YesSql.Services
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Object);
-                builder.Append(" like ");
+                builder.Append(dialect.LikeOperator);
                 query.ConvertFragment(builder, expression.Arguments[0]);
                 var parameter = query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName];
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = parameter.ToString() + "%";
@@ -239,7 +239,7 @@ namespace YesSql.Services
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Object);
-                builder.Append(" like ");
+                builder.Append(dialect.LikeOperator);
                 query.ConvertFragment(builder, expression.Arguments[0]);
                 var parameter = query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName];
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = "%" + parameter.ToString();
@@ -251,7 +251,7 @@ namespace YesSql.Services
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Object);
-                builder.Append(" like ");
+                builder.Append(dialect.LikeOperator);
                 query.ConvertFragment(builder, expression.Arguments[0]);
                 var parameter = query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName];
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = "%" + parameter.ToString() + "%";
@@ -314,7 +314,7 @@ namespace YesSql.Services
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Arguments[0]);
-                builder.Append(" like ");
+                builder.Append(dialect.LikeOperator);
                 query.ConvertFragment(builder, expression.Arguments[1]);
                 var parameter = query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName];
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = parameter.ToString();
@@ -325,7 +325,7 @@ namespace YesSql.Services
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Arguments[0]);
-                builder.Append(" not like ");
+                builder.Append(dialect.NotLikeOperator);
                 query.ConvertFragment(builder, expression.Arguments[1]);
                 var parameter = query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName];
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = parameter.ToString();
@@ -336,7 +336,7 @@ namespace YesSql.Services
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Arguments[0]);
-                builder.Append(" not like ");
+                builder.Append(dialect.NotLikeOperator);
                 query.ConvertFragment(builder, expression.Arguments[1]);
                 var parameter = query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName];
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = "%" + parameter.ToString() + "%";
