@@ -119,6 +119,15 @@ namespace YesSql.Provider.PostgreSql
 
         /// <inheritdoc />
         public override string DriverTelemetryName => "Npgsql";
+
+        public bool CaseInsensitiveLike { get; set; } = true;
+
+        /// <inheritdoc />
+        public override string LikeOperator => CaseInsensitiveLike ? " ilike " : base.LikeOperator;
+
+        /// <inheritdoc />
+        public override string NotLikeOperator => CaseInsensitiveLike ? " not ilike " : base.LikeOperator;
+
         /// <inheritdoc />
         public override string InOperator(string values) => " = any(array[" + values + "])";
         /// <inheritdoc />
