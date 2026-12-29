@@ -44,6 +44,33 @@ The documentation is here: https://github.com/sebastienros/yessql/wiki
 
 You can also take a look at the [sample apps](https://github.com/sebastienros/yessql/tree/master/samples) in the source code.
 
+Filtering strings
+-------------------
+
+`Contains`, `NotContains`, `StartsWith`, `EndsWith`, `IsLike` and `IsNotLike` use the `LIKE` operator of the database, which ignores the case or not depending on the provider and the collation of the column. Add a `StringComparison` to choose it for a filter, whatever the provider and the collation are:
+
+```csharp
+// Bill, BILL and bill
+await session.Query<Person, PersonByName>(x => x.Name.StartsWith("bill", StringComparison.OrdinalIgnoreCase)).ListAsync();
+
+// Only bill
+await session.Query<Person, PersonByName>(x => x.Name.StartsWith("bill", StringComparison.Ordinal)).ListAsync();
+```
+
+| Provider | Default | Ignoring the case | Case-sensitive |
+| --- | --- | --- | --- |
+| PostgreSQL | Case-sensitive | `ilike` | `like` |
+| SQL Server | Collation of the column | `upper()` on both sides | `collate Latin1_General_BIN2` |
+| MySQL | Collation of the column | `upper()` on both sides | `collate utf8mb4_bin` |
+| SQLite | Ignores the case | `like`, for ASCII characters only | `glob` |
+
+- Only whether the case is ignored is used. The culture of the `StringComparison` isn't, and the rest of the comparison, like accents when the case is ignored, still depends on the database.
+- The special characters of the text, like `%` and `_`, are matched literally, except in the filters of `IsLike` and `IsNotLike`.
+- The text has to be a value, not another column. In a compiled query it has to be a literal or a property of the query.
+- These conditions usually can't use a regular index on the column. On PostgreSQL, a trigram index (`pg_trgm`) supports `ilike`.
+
+A custom dialect that inherits from `BaseDialect` uses `upper()` to ignore the case, and `like` otherwise. Override `GetMatchCondition` and `GetMatchPattern` if its `LIKE` operator isn't case-sensitive.
+
 Telemetry
 -------------------
 

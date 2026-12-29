@@ -121,4 +121,66 @@ namespace YesSql.Tests.CompiledQueries
             return query => query.With<PersonByName>(x => x.SomeName.IsIn(new[] { "Bill", "Steve" }));
         }
     }
+
+    public class PersonContainsIgnoreCaseQuery : ICompiledQuery<Person>
+    {
+        public PersonContainsIgnoreCaseQuery(string text)
+        {
+            Text = text;
+        }
+
+        public string Text { get; }
+
+        public Expression<Func<IQuery<Person>, IQuery<Person>>> Query()
+        {
+            return query => query.With<PersonByAge>(x => x.Name.Contains(Text, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    public class PersonContainsQuery : ICompiledQuery<Person>
+    {
+        public PersonContainsQuery(string text)
+        {
+            Text = text;
+        }
+
+        public string Text { get; }
+
+        public Expression<Func<IQuery<Person>, IQuery<Person>>> Query()
+        {
+            return query => query.With<PersonByAge>(x => x.Name.Contains(Text, StringComparison.Ordinal));
+        }
+    }
+
+    public class PersonContainsComparisonQuery : ICompiledQuery<Person>
+    {
+        public PersonContainsComparisonQuery(string text, StringComparison comparison)
+        {
+            Text = text;
+            Comparison = comparison;
+        }
+
+        public string Text { get; }
+        public StringComparison Comparison { get; }
+
+        public Expression<Func<IQuery<Person>, IQuery<Person>>> Query()
+        {
+            return query => query.With<PersonByAge>(x => x.Name.Contains(Text, Comparison));
+        }
+    }
+
+    public class PersonContainsTrimQuery : ICompiledQuery<Person>
+    {
+        public PersonContainsTrimQuery(string text)
+        {
+            Text = text;
+        }
+
+        public string Text { get; }
+
+        public Expression<Func<IQuery<Person>, IQuery<Person>>> Query()
+        {
+            return query => query.With<PersonByAge>(x => x.Name.Contains(Text.Trim(), StringComparison.Ordinal));
+        }
+    }
 }

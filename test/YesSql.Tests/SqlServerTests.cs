@@ -19,6 +19,8 @@ namespace YesSql.Tests
 
         public SqlConnectionStringBuilder ConnectionStringBuilder => new SqlConnectionStringBuilder(_fixture.ConnectionString);
 
+        protected override string[] Collations => [" collate Latin1_General_100_CI_AS", " collate Latin1_General_100_CS_AS"];
+
         protected SqlServerTests(TFixture fixture, ITestOutputHelper output) : base(output)
         {
             _fixture = fixture;

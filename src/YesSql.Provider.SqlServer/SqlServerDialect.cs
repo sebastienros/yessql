@@ -289,6 +289,20 @@ namespace YesSql.Provider.SqlServer
         public override bool SupportsConcurrentIndexCreationInTransaction => true;
 
         /// <inheritdoc />
+        /// <remarks>
+        /// The case-sensitivity of <c>LIKE</c> is the one of the collation of the column, which ignores the case by default.
+        /// </remarks>
+        public override string GetMatchCondition(string value, string parameterName, StringMatch match, bool ignoreCase, bool negate)
+            => ignoreCase
+                ? base.GetMatchCondition(value, parameterName, match, ignoreCase, negate)
+                : GetLikeCondition(value, "like", parameterName + " collate Latin1_General_BIN2", match, negate);
+
+        /// <inheritdoc />
+        /// <remarks>SQL Server also supports sets of characters between brackets.</remarks>
+        protected override string EscapeLikePattern(string text)
+            => base.EscapeLikePattern(text).Replace("[", "![");
+
+        /// <inheritdoc />
         public override int MaxParametersPerCommand => 2098;
 
         /// <inheritdoc />

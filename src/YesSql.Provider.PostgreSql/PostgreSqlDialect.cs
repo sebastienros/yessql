@@ -144,6 +144,12 @@ namespace YesSql.Provider.PostgreSql
 
         /// <inheritdoc />
         public string NotInArrayOperator(string parameterName) => " <> all(" + parameterName + ")";
+
+        /// <inheritdoc />
+        /// <remarks>PostgreSQL has a dedicated operator to ignore the case, which can use trigram indexes.</remarks>
+        public override string GetMatchCondition(string value, string parameterName, StringMatch match, bool ignoreCase, bool negate)
+            => GetLikeCondition(value, ignoreCase ? "ilike" : "like", parameterName, match, negate);
+
         /// <inheritdoc />
         public override string IdentitySelectString => "RETURNING";
         /// <inheritdoc />

@@ -125,6 +125,38 @@ namespace YesSql.Provider.Sqlite
         public override string RandomOrderByClause => "random()";
 
         /// <inheritdoc />
+        /// <remarks>
+        /// <c>LIKE</c> always ignores the case, of ASCII characters only, and <c>GLOB</c> never does but has other wildcards.
+        /// </remarks>
+        public override string GetMatchCondition(string value, string parameterName, StringMatch match, bool ignoreCase, bool negate)
+            => ignoreCase
+                ? GetLikeCondition(value, "like", parameterName, match, negate)
+                : value + (negate ? " not glob " : " glob ") + parameterName;
+
+        /// <inheritdoc />
+        public override string GetMatchPattern(string text, StringMatch match, bool ignoreCase)
+        {
+            if (ignoreCase)
+            {
+                return base.GetMatchPattern(text, match, ignoreCase);
+            }
+
+            // GLOB doesn't have an escape character, its wildcards are matched literally between brackets.
+            var pattern = text
+                .Replace("[", "[[]")
+                .Replace("*", "[*]")
+                .Replace("?", "[?]");
+
+            return match switch
+            {
+                StringMatch.Contains => "*" + pattern + "*",
+                StringMatch.StartsWith => pattern + "*",
+                StringMatch.EndsWith => "*" + pattern,
+                _ => pattern.Replace('%', '*').Replace('_', '?'),
+            };
+        }
+
+        /// <inheritdoc />
         public override byte DefaultDecimalPrecision => 19;
 
         /// <inheritdoc />
