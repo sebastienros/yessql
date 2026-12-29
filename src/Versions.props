@@ -6,7 +6,7 @@
       <MicrosoftDataSqlClientPackageVersion>8.0.0</MicrosoftDataSqlClientPackageVersion>
       <MicrosoftBclCryptographyPackageVersion>10.0.16</MicrosoftBclCryptographyPackageVersion>
       <MySqlConnectorPackageVersion>3.0.0</MySqlConnectorPackageVersion>
-      <MicrosoftDataSqlitePackageVersion>10.0.16</MicrosoftDataSqlitePackageVersion>
+      <MicrosoftDataSqlitePackageVersion>11.0.1</MicrosoftDataSqlitePackageVersion>
       <SQLitePCLRawBundleESqlite3PackageVersion>3.0.5</SQLitePCLRawBundleESqlite3PackageVersion>
       <NpgsqlPackageVersion>10.0.4</NpgsqlPackageVersion>
       <ParlotPackageVersion>2.5.1</ParlotPackageVersion>
