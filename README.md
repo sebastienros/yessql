@@ -95,7 +95,7 @@ Initializing a store detects what already exists by running commands that can fa
 
 Neither the SQL text nor the table are recorded on metrics, to keep the number of series bounded: a table name also holds the prefix of a tenant, and there can be many. Tables are on the spans.
 
-The histograms of durations recommend the bucket boundaries of the OpenTelemetry semantic conventions on .NET 9 and later. On .NET 8, where this isn't available, configure them with a view.
+The histograms of durations recommend the bucket boundaries of the OpenTelemetry semantic conventions.
 
 ### Options
 
