@@ -5,6 +5,7 @@ using System.Data;
 using System.Data.Common;
 using System.Diagnostics;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -14,6 +15,7 @@ using Xunit;
 using YesSql.Commands;
 using YesSql.Filters.Query;
 using YesSql.Indexes;
+using YesSql.Provider;
 using YesSql.Services;
 using YesSql.Sql;
 using YesSql.Tests.Commands;
@@ -1959,6 +1961,232 @@ namespace YesSql.Tests
                 Assert.Equal(2, await session.Query<Person, PersonByAge>().Where(x => x.Name.Contains('l')).CountAsync());
                 Assert.Equal(1, await session.Query<Person, PersonByAge>().Where(x => x.Name.NotContains("B")).CountAsync());
             }
+        }
+
+        [Theory]
+        [InlineData(StringComparison.CurrentCulture, false)]
+        [InlineData(StringComparison.CurrentCultureIgnoreCase, true)]
+        [InlineData(StringComparison.InvariantCulture, false)]
+        [InlineData(StringComparison.InvariantCultureIgnoreCase, true)]
+        [InlineData(StringComparison.Ordinal, false)]
+        [InlineData(StringComparison.OrdinalIgnoreCase, true)]
+        public async Task ShouldFilterWithStringComparison(StringComparison comparison, bool ignoreCase)
+        {
+            await SavePersonsByAgeAsync("Bill", "BILL", "Elon");
+
+            await using var session = _store.CreateSession();
+
+            Assert.Equal(ignoreCase ? 2 : 1, await CountAsync(x => x.Name.Contains("il", comparison)));
+            Assert.Equal(ignoreCase ? 2 : 0, await CountAsync(x => x.Name.Contains('b', comparison)));
+            Assert.Equal(ignoreCase ? 2 : 0, await CountAsync(x => x.Name.StartsWith("bi", comparison)));
+            Assert.Equal(ignoreCase ? 2 : 1, await CountAsync(x => x.Name.EndsWith("LL", comparison)));
+            Assert.Equal(ignoreCase ? 1 : 3, await CountAsync(x => x.Name.NotContains("bill", comparison)));
+            Assert.Equal(ignoreCase ? 2 : 1, await CountAsync(x => x.Name.IsLike("B_l%", comparison)));
+            Assert.Equal(ignoreCase ? 1 : 2, await CountAsync(x => x.Name.IsNotLike("B_l%", comparison)));
+
+#if NET11_0_OR_GREATER
+            Assert.Equal(ignoreCase ? 2 : 0, await CountAsync(x => x.Name.StartsWith('b', comparison)));
+            Assert.Equal(ignoreCase ? 2 : 1, await CountAsync(x => x.Name.EndsWith('L', comparison)));
+#endif
+
+            // The text is matched at the expected position.
+            Assert.Equal(0, await CountAsync(x => x.Name.StartsWith("ill", comparison)));
+            Assert.Equal(0, await CountAsync(x => x.Name.EndsWith("Bil", comparison)));
+
+            Task<int> CountAsync(Expression<Func<PersonByAge, bool>> predicate)
+                => session.Query<Person, PersonByAge>().Where(predicate).CountAsync();
+        }
+
+        [Theory]
+        [InlineData(StringComparison.Ordinal)]
+        [InlineData(StringComparison.OrdinalIgnoreCase)]
+        public async Task ShouldMatchWildcardsLiterallyWithStringComparison(StringComparison comparison)
+        {
+            // Wildcards and escape characters of the different databases
+            string[] specials = ["%", "_", "*", "?", "[", "]", "[x]", "!", "\\", "'", "^", "-"];
+
+            await SavePersonsByAgeAsync([.. specials.Select(x => "a" + x + "b"), "ab", "axb", "axxb"]);
+
+            await using var session = _store.CreateSession();
+
+            foreach (var special in specials)
+            {
+                // "[" and "]" are also in "[x]"
+                string[] expected = [.. specials.Where(x => x.Contains(special)).Select(x => "a" + x + "b").Order()];
+
+                Assert.Equal(expected, await GetNamesAsync(x => x.Name.Contains(special, comparison)));
+                Assert.Equal(["a" + special + "b"], await GetNamesAsync(x => x.Name.StartsWith("a" + special + "b", comparison)));
+                Assert.Equal(["a" + special + "b"], await GetNamesAsync(x => x.Name.EndsWith("a" + special + "b", comparison)));
+                Assert.Equal(specials.Length + 3 - expected.Length, (await GetNamesAsync(x => x.Name.NotContains(special, comparison))).Length);
+            }
+
+            async Task<string[]> GetNamesAsync(Expression<Func<PersonByAge, bool>> predicate)
+                => [.. (await session.QueryIndex(predicate).ListAsync()).Select(x => x.Name).Order()];
+        }
+
+        /// <summary>
+        /// The collations, case-sensitive or not, of the columns used by <see cref="ShouldMatchWhateverTheCollation"/>.
+        /// </summary>
+        protected virtual string[] Collations => [""];
+
+        [Fact]
+        public async Task ShouldMatchWhateverTheCollation()
+        {
+            var sqlDialect = _store.Configuration.SqlDialect;
+            var dialect = (IStringComparisonDialect)sqlDialect;
+            var table = sqlDialect.QuoteForTableName(TablePrefix + "Collations", _store.Configuration.Schema);
+            var column = sqlDialect.QuoteForColumnName("Name");
+
+            await using var connection = _store.Configuration.ConnectionFactory.CreateConnection();
+            await connection.OpenAsync();
+
+            foreach (var collation in Collations)
+            {
+                await connection.ExecuteAsync($"drop table if exists {table}");
+                await connection.ExecuteAsync($"create table {table} ({column} varchar(255){collation})");
+
+                try
+                {
+                    await connection.ExecuteAsync($"insert into {table} ({column}) values ('Bill'), ('BILL'), ('Elon')");
+
+                    Assert.Equal(2, await CountAsync("bi", StringMatch.StartsWith, ignoreCase: true));
+                    Assert.Equal(2, await CountAsync("ll", StringMatch.EndsWith, ignoreCase: true));
+                    Assert.Equal(2, await CountAsync("B_l%", StringMatch.Like, ignoreCase: true));
+                    Assert.Equal(1, await CountAsync("il", StringMatch.Contains, ignoreCase: true, negate: true));
+
+                    Assert.Equal(0, await CountAsync("bi", StringMatch.StartsWith, ignoreCase: false));
+                    Assert.Equal(1, await CountAsync("ll", StringMatch.EndsWith, ignoreCase: false));
+                    Assert.Equal(1, await CountAsync("B_l%", StringMatch.Like, ignoreCase: false));
+                    Assert.Equal(2, await CountAsync("il", StringMatch.Contains, ignoreCase: false, negate: true));
+                }
+                finally
+                {
+                    await connection.ExecuteAsync($"drop table {table}");
+                }
+            }
+
+            Task<int> CountAsync(string text, StringMatch match, bool ignoreCase, bool negate = false)
+                => connection.ExecuteScalarAsync<int>(
+                    $"select count(*) from {table} where {dialect.GetMatchCondition(column, "@p0", match, ignoreCase, negate)}",
+                    new { p0 = dialect.GetMatchPattern(text, match, ignoreCase) });
+        }
+
+        [Fact]
+        public async Task ShouldIgnoreCaseOfNonAsciiCharacters()
+        {
+            await SavePersonsByAgeAsync("\u0418\u0432\u0430\u043D"); // Cyrillic "Ivan"
+
+            await using var session = _store.CreateSession();
+
+            var lower = "\u0438\u0432\u0430\u043D";
+            var upper = "\u0418\u0432\u0430\u043D";
+
+            // SQLite only knows about the case of ASCII characters.
+            var expected = _store.Configuration.SqlDialect.Name == "Sqlite" ? 0 : 1;
+
+            Assert.Equal(expected, await session.QueryIndex<PersonByAge>(x => x.Name.Contains(lower, StringComparison.OrdinalIgnoreCase)).CountAsync());
+            Assert.Equal(1, await session.QueryIndex<PersonByAge>(x => x.Name.Contains(upper, StringComparison.OrdinalIgnoreCase)).CountAsync());
+            Assert.Equal(0, await session.QueryIndex<PersonByAge>(x => x.Name.Contains(lower, StringComparison.Ordinal)).CountAsync());
+            Assert.Equal(1, await session.QueryIndex<PersonByAge>(x => x.Name.Contains(upper, StringComparison.Ordinal)).CountAsync());
+        }
+
+        [Theory]
+        [InlineData(StringComparison.Ordinal)]
+        [InlineData(StringComparison.OrdinalIgnoreCase)]
+        public async Task ShouldMatchEmojisWithStringComparison(StringComparison comparison)
+        {
+            // Some collations ignore the characters outside of the basic multilingual plane, or consider that they are equal.
+            var sushi = "\U0001F363";
+            var beer = "\U0001F37A";
+
+            await SavePersonsByAgeAsync("a" + sushi + "b", "a" + beer + "b", "Bill");
+
+            await using var session = _store.CreateSession();
+
+            Assert.Equal(1, await session.QueryIndex<PersonByAge>(x => x.Name.Contains(sushi, comparison)).CountAsync());
+            Assert.Equal(1, await session.QueryIndex<PersonByAge>(x => x.Name.StartsWith("a" + sushi, comparison)).CountAsync());
+            Assert.Equal(2, await session.QueryIndex<PersonByAge>(x => x.Name.NotContains(sushi, comparison)).CountAsync());
+        }
+
+        [Fact]
+        public async Task ShouldCombineFiltersWithStringComparison()
+        {
+            _store.RegisterIndexes<PersonIndexProvider>();
+
+            await SavePersonsByAgeAsync("Bill", "BILL", "Elon");
+
+            await using var session = _store.CreateSession();
+
+            // The parameters of the other filters are not changed.
+            Assert.Equal(3, await session.Query<Person, PersonByAge>(x => (x.Name == "Elon" || x.Name.StartsWith("bi", StringComparison.OrdinalIgnoreCase)) && x.Name != "Steve").CountAsync());
+
+            // Not a direct column
+            Assert.Equal(2, await session.Query<Person, PersonByAge>(x => (x.Name + "-" + x.Name).Contains("l-b", StringComparison.OrdinalIgnoreCase)).CountAsync());
+            Assert.Equal(0, await session.Query<Person, PersonByAge>(x => (x.Name + "-" + x.Name).Contains("l-b", StringComparison.Ordinal)).CountAsync());
+
+            // In a sub query
+            Assert.Equal(2, await session.Query<Person, PersonByAge>(x => x.Name.IsIn<PersonByName>(y => y.SomeName, y => y.SomeName.StartsWith("b", StringComparison.OrdinalIgnoreCase))).CountAsync());
+        }
+
+        [Fact]
+        public async Task ShouldReuseCompiledQueryWithStringComparison()
+        {
+            await SavePersonsByAgeAsync("Bill", "BILL", "Elon", "50%", "500");
+
+            await using var session = _store.CreateSession();
+
+            foreach (var (text, ignoreCase, matchCase) in new[] { ("il", 2, 1), ("LO", 1, 0), ("0%", 1, 1), ("IL", 2, 1) })
+            {
+                Assert.Equal(ignoreCase, await session.ExecuteQuery(new PersonContainsIgnoreCaseQuery(text)).CountAsync());
+                Assert.Equal(ignoreCase, (await session.ExecuteQuery(new PersonContainsIgnoreCaseQuery(text)).ListAsync()).Count());
+                Assert.Equal(matchCase, await session.ExecuteQuery(new PersonContainsQuery(text)).CountAsync());
+            }
+
+            // The SQL and values that would not be evaluated again
+            Assert.Throws<NotSupportedException>(() => session.ExecuteQuery(new PersonContainsComparisonQuery("il", StringComparison.Ordinal)));
+            Assert.Throws<NotSupportedException>(() => session.ExecuteQuery(new PersonContainsTrimQuery("il")));
+        }
+
+        [Fact]
+        public async Task ShouldRejectInvalidFiltersWithStringComparison()
+        {
+            await using var session = _store.CreateSession();
+
+            string text = null;
+
+            Assert.Throws<ArgumentNullException>(() => session.QueryIndex<PersonByAge>(x => x.Name.Contains(text, StringComparison.OrdinalIgnoreCase)));
+            Assert.Throws<NotSupportedException>(() => session.QueryIndex<PersonByAge>(x => x.Name.Contains(x.Name, StringComparison.OrdinalIgnoreCase)));
+            Assert.Throws<NotSupportedException>(() => session.QueryIndex<PersonByAge>(x => x.Name.Contains("a", (StringComparison)42)));
+        }
+
+        /// <summary>
+        /// Counts the persons whose name starts with a text, using a specific dialect.
+        /// </summary>
+        protected async Task<int> CountNamesStartingWithAsync(ISqlDialect dialect, string text, StringComparison comparison)
+        {
+            var configuration = CreateConfiguration();
+            configuration.SqlDialect = dialect;
+
+            using var store = await StoreFactory.CreateAndInitializeAsync(configuration);
+            store.RegisterIndexes<PersonAgeIndexProvider>();
+
+            await using var session = store.CreateSession();
+
+            return await session.QueryIndex<PersonByAge>(x => x.Name.StartsWith(text, comparison)).CountAsync();
+        }
+
+        protected async Task SavePersonsByAgeAsync(params string[] names)
+        {
+            _store.RegisterIndexes<PersonAgeIndexProvider>();
+
+            await using var session = _store.CreateSession();
+
+            foreach (var name in names)
+            {
+                await session.SaveAsync(new Person { Firstname = name });
+            }
+
+            await session.SaveChangesAsync();
         }
 
         [Fact]

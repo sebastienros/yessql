@@ -144,6 +144,18 @@ namespace YesSql.Provider.PostgreSql
 
         /// <inheritdoc />
         public string NotInArrayOperator(string parameterName) => " <> all(" + parameterName + ")";
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// PostgreSQL has a dedicated operator to ignore the case. <c>LIKE</c> also ignores it for the <c>citext</c> type and
+        /// the nondeterministic collations, unless the value is compared as a text with the default collation, which
+        /// the indexes of most columns already use.
+        /// </remarks>
+        public override string GetMatchCondition(string value, string parameterName, StringMatch match, bool ignoreCase, bool negate)
+            => ignoreCase
+                ? GetLikeCondition(value, "ilike", parameterName, match, negate)
+                : GetLikeCondition($"cast({value} as text)", "like", parameterName + " collate \"default\"", match, negate);
+
         /// <inheritdoc />
         public override string IdentitySelectString => "RETURNING";
         /// <inheritdoc />

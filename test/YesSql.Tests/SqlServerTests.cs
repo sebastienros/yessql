@@ -19,6 +19,8 @@ namespace YesSql.Tests
 
         public SqlConnectionStringBuilder ConnectionStringBuilder => new SqlConnectionStringBuilder(_fixture.ConnectionString);
 
+        protected override string[] Collations => [" collate Latin1_General_100_CI_AS", " collate Latin1_General_100_CS_AS", " collate Turkish_100_CI_AS"];
+
         protected SqlServerTests(TFixture fixture, ITestOutputHelper output) : base(output)
         {
             _fixture = fixture;
@@ -41,6 +43,32 @@ namespace YesSql.Tests
             return $"SELECT c.name FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id " +
                 $"JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id " +
                 $"WHERE i.object_id = OBJECT_ID('{quotedTable}') AND i.name = '{indexName}' ORDER BY ic.key_ordinal";
+        }
+
+        [Fact]
+        public async Task ShouldUseCaseInsensitiveCollation()
+        {
+            await SavePersonsByAgeAsync("\u00C9lan", "elan", "ELAN");
+
+            var dialect = new SqlServerDialect { CaseInsensitiveCollation = "Latin1_General_100_CI_AI" };
+
+            // The default collation does not ignore the accents, this one does.
+            Assert.Equal(2, await CountNamesStartingWithAsync(new SqlServerDialect(), "ela", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(3, await CountNamesStartingWithAsync(dialect, "ela", StringComparison.OrdinalIgnoreCase));
+
+            Assert.Equal(1, await CountNamesStartingWithAsync(dialect, "ela", StringComparison.Ordinal));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("Latin1_General_100_CI_AI or 1=1")]
+        [InlineData("Latin1_General_100_CI_AI;")]
+        [InlineData("Latin1_General_100_CI_AI'")]
+        [InlineData("Latin1_General_100_CI_AI--")]
+        public void ShouldRejectInvalidCollation(string collation)
+        {
+            Assert.ThrowsAny<ArgumentException>(() => new SqlServerDialect { CaseInsensitiveCollation = collation });
         }
 
         [Fact]
