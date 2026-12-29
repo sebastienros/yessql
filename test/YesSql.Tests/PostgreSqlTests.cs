@@ -1,6 +1,9 @@
+using Dapper;
 using Npgsql;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Xunit;
+using YesSql.Provider;
 using YesSql.Provider.PostgreSql;
 using YesSql.Sql;
 using YesSql.Tests.Fixtures;
@@ -129,6 +132,46 @@ namespace YesSql.Tests
                 await builder.DropReduceIndexTableAsync<PersonsByNameCol>("LongCollection");
                 await transaction.CommitAsync();
             }
+        }
+
+        [Fact]
+        public async Task ShouldMatchCaseOfColumnsIgnoringIt()
+        {
+            await using var connection = new NpgsqlConnection(ConnectionStringBuilder.ConnectionString);
+            await connection.OpenAsync();
+
+            await connection.ExecuteAsync("create extension if not exists citext");
+
+            // The new type is not known by the connections opened before.
+            await connection.ReloadTypesAsync();
+
+            var types = new List<string> { "citext" };
+
+            // Nondeterministic collations are supported since PostgreSQL 12.
+            if (connection.PostgreSqlVersion.Major >= 12)
+            {
+                await connection.ExecuteAsync("create collation if not exists yessql_ci (provider = icu, locale = 'und-u-ks-level2', deterministic = false)");
+                types.Add("varchar(255) collate yessql_ci");
+            }
+
+            var dialect = new PostgreSqlDialect();
+
+            foreach (var type in types)
+            {
+                await connection.ExecuteAsync($"create temporary table ignore_case (name {type})");
+                await connection.ExecuteAsync("insert into ignore_case values ('Bill'), ('BILL'), ('Elon')");
+
+                Assert.Equal(1, await CountAsync("il", StringMatch.Contains));
+                Assert.Equal(0, await CountAsync("bi", StringMatch.StartsWith));
+                Assert.Equal(1, await CountAsync("%ll", StringMatch.Like));
+
+                await connection.ExecuteAsync("drop table ignore_case");
+            }
+
+            Task<int> CountAsync(string text, StringMatch match)
+                => connection.ExecuteScalarAsync<int>(
+                    $"select count(*) from ignore_case where {dialect.GetMatchCondition("name", "@p0", match, ignoreCase: false, negate: false)}",
+                    new { p0 = dialect.GetMatchPattern(text, match, ignoreCase: false) });
         }
 
         [Fact]

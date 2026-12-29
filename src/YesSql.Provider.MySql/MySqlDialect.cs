@@ -125,12 +125,12 @@ namespace YesSql.Provider.MySql
 
         /// <inheritdoc />
         /// <remarks>
-        /// The case-sensitivity of <c>LIKE</c> is the one of the collation of the column, which ignores the case by default.
+        /// The case-sensitivity of <c>LIKE</c> is the one of the collation of the column, unless another one is specified.
+        /// <c>upper()</c> isn't used to ignore the case since its result depends on the collation, which can be different
+        /// for the column and the parameter. Older collations like <c>utf8mb4_general_ci</c> consider that all the emojis are equal.
         /// </remarks>
         public override string GetMatchCondition(string value, string parameterName, StringMatch match, bool ignoreCase, bool negate)
-            => ignoreCase
-                ? base.GetMatchCondition(value, parameterName, match, ignoreCase, negate)
-                : GetLikeCondition(value, "like", parameterName + " collate utf8mb4_bin", match, negate);
+            => GetLikeCondition(value, "like", parameterName + (ignoreCase ? " collate utf8mb4_unicode_520_ci" : " collate utf8mb4_bin"), match, negate);
 
         /// <inheritdoc />
         public override string GetTypeName(DbType dbType, int? length, byte? precision, byte? scale)

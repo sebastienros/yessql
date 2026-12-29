@@ -22,7 +22,7 @@ namespace YesSql.Tests
 
         protected override string DecimalColumnDefinitionFormatString => "decimal({0}, {1})";
 
-        protected override string[] Collations => [" collate utf8mb4_general_ci", " collate utf8mb4_bin"];
+        protected override string[] Collations => [" collate utf8mb4_general_ci", " collate utf8mb4_bin", " collate utf8mb4_turkish_ci", " character set latin1"];
 
         public MySqlTests(MySqlContainerFixture fixture, ITestOutputHelper output) : base(output)
         {

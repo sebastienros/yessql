@@ -2090,6 +2090,24 @@ namespace YesSql.Tests
             Assert.Equal(1, await session.QueryIndex<PersonByAge>(x => x.Name.Contains(upper, StringComparison.Ordinal)).CountAsync());
         }
 
+        [Theory]
+        [InlineData(StringComparison.Ordinal)]
+        [InlineData(StringComparison.OrdinalIgnoreCase)]
+        public async Task ShouldMatchEmojisWithStringComparison(StringComparison comparison)
+        {
+            // Some collations ignore the characters outside of the basic multilingual plane, or consider that they are equal.
+            var sushi = "\U0001F363";
+            var beer = "\U0001F37A";
+
+            await SavePersonsByAgeAsync("a" + sushi + "b", "a" + beer + "b", "Bill");
+
+            await using var session = _store.CreateSession();
+
+            Assert.Equal(1, await session.QueryIndex<PersonByAge>(x => x.Name.Contains(sushi, comparison)).CountAsync());
+            Assert.Equal(1, await session.QueryIndex<PersonByAge>(x => x.Name.StartsWith("a" + sushi, comparison)).CountAsync());
+            Assert.Equal(2, await session.QueryIndex<PersonByAge>(x => x.Name.NotContains(sushi, comparison)).CountAsync());
+        }
+
         [Fact]
         public async Task ShouldCombineFiltersWithStringComparison()
         {

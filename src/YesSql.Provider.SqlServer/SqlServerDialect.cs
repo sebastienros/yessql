@@ -290,12 +290,12 @@ namespace YesSql.Provider.SqlServer
 
         /// <inheritdoc />
         /// <remarks>
-        /// The case-sensitivity of <c>LIKE</c> is the one of the collation of the column, which ignores the case by default.
+        /// The case-sensitivity of <c>LIKE</c> is the one of the collation of the column, unless another one is specified.
+        /// <c>upper()</c> isn't used to ignore the case since its result depends on the collation, which can be different
+        /// for the column and the parameter. Collations before version 100, like the default one, ignore emojis.
         /// </remarks>
         public override string GetMatchCondition(string value, string parameterName, StringMatch match, bool ignoreCase, bool negate)
-            => ignoreCase
-                ? base.GetMatchCondition(value, parameterName, match, ignoreCase, negate)
-                : GetLikeCondition(value, "like", parameterName + " collate Latin1_General_BIN2", match, negate);
+            => GetLikeCondition(value, "like", parameterName + (ignoreCase ? " collate Latin1_General_100_CI_AS" : " collate Latin1_General_BIN2"), match, negate);
 
         /// <inheritdoc />
         /// <remarks>SQL Server also supports sets of characters between brackets.</remarks>

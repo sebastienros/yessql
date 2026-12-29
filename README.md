@@ -59,12 +59,13 @@ await session.Query<Person, PersonByName>(x => x.Name.StartsWith("bill", StringC
 
 | Provider | Default | Ignoring the case | Case-sensitive |
 | --- | --- | --- | --- |
-| PostgreSQL | Case-sensitive | `ilike` | `like` |
-| SQL Server | Collation of the column | `upper()` on both sides | `collate Latin1_General_BIN2` |
-| MySQL | Collation of the column | `upper()` on both sides | `collate utf8mb4_bin` |
+| PostgreSQL | Case-sensitive | `ilike` | `like` with the default collation |
+| SQL Server | Collation of the column | `collate Latin1_General_100_CI_AS` | `collate Latin1_General_BIN2` |
+| MySQL | Collation of the column | `collate utf8mb4_unicode_520_ci` | `collate utf8mb4_bin` |
 | SQLite | Ignores the case | `like`, for ASCII characters only | `glob` |
 
-- Only whether the case is ignored is used. The culture of the `StringComparison` isn't, and the rest of the comparison, like accents when the case is ignored, still depends on the database.
+- Only whether the case is ignored is used. The culture of the `StringComparison` isn't, and the rest of the comparison still depends on the database. For instance, on MySQL accents are also ignored when the case is.
+- On PostgreSQL, ignoring the case fails for the columns with a nondeterministic collation, since `ilike` doesn't support them.
 - The special characters of the text, like `%` and `_`, are matched literally, except in the filters of `IsLike` and `IsNotLike`.
 - The text has to be a value, not another column. In a compiled query it has to be a literal or a property of the query.
 - These conditions usually can't use a regular index on the column. On PostgreSQL, a trigram index (`pg_trgm`) supports `ilike`.
