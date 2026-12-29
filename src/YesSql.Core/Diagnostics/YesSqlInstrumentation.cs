@@ -54,7 +54,6 @@ namespace YesSql.Diagnostics
 
         private static Histogram<double> CreateDurationHistogram(string name, string description)
         {
-#if NET9_0_OR_GREATER
             // The boundaries recommended by the OpenTelemetry semantic conventions for 'db.client.operation.duration'.
             return YesSqlTelemetry.Meter.CreateHistogram(
                 name,
@@ -62,9 +61,6 @@ namespace YesSql.Diagnostics
                 description,
                 tags: null,
                 advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10] });
-#else
-            return YesSqlTelemetry.Meter.CreateHistogram<double>(name, "s", description);
-#endif
         }
 
         /// <summary>

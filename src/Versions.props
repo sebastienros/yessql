@@ -4,6 +4,7 @@
   <PropertyGroup>
       <DapperStrongNamePackageVersion>2.1.100</DapperStrongNamePackageVersion>
       <MicrosoftDataSqlClientPackageVersion>8.0.0</MicrosoftDataSqlClientPackageVersion>
+      <MicrosoftBclCryptographyPackageVersion>10.0.16</MicrosoftBclCryptographyPackageVersion>
       <MySqlConnectorPackageVersion>3.0.0</MySqlConnectorPackageVersion>
       <MicrosoftDataSqlitePackageVersion>10.0.16</MicrosoftDataSqlitePackageVersion>
       <SQLitePCLRawBundleESqlite3PackageVersion>3.0.5</SQLitePCLRawBundleESqlite3PackageVersion>
@@ -11,22 +12,14 @@
       <ParlotPackageVersion>2.5.1</ParlotPackageVersion>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
-    <MicrosoftExtensionsLoggingAbstractionsPackageVersion>8.0.0</MicrosoftExtensionsLoggingAbstractionsPackageVersion>
-    <MicrosoftExtensionsDependencyInjectionAbstractionsPackageVersion>8.0.0</MicrosoftExtensionsDependencyInjectionAbstractionsPackageVersion>
-    <SystemSecurityCryptographyPkcsPackageVersion>10.0.15</SystemSecurityCryptographyPkcsPackageVersion>
-  </PropertyGroup>
-
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <MicrosoftExtensionsLoggingAbstractionsPackageVersion>10.0.0</MicrosoftExtensionsLoggingAbstractionsPackageVersion>
     <MicrosoftExtensionsDependencyInjectionAbstractionsPackageVersion>10.0.0</MicrosoftExtensionsDependencyInjectionAbstractionsPackageVersion>
-    <SystemSecurityCryptographyPkcsPackageVersion>9.0.22</SystemSecurityCryptographyPkcsPackageVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
     <MicrosoftExtensionsLoggingAbstractionsPackageVersion>11.0.0</MicrosoftExtensionsLoggingAbstractionsPackageVersion>
     <MicrosoftExtensionsDependencyInjectionAbstractionsPackageVersion>11.0.0</MicrosoftExtensionsDependencyInjectionAbstractionsPackageVersion>
-    <SystemSecurityCryptographyPkcsPackageVersion>11.0.0</SystemSecurityCryptographyPkcsPackageVersion>
   </PropertyGroup>
 
 </Project>

@@ -6,8 +6,8 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Data.SqlClient" />
-        <!-- Lifts the transitive dependency of Microsoft.Data.SqlClient to a version without CVE-2026-84008 and CVE-2026-70162 -->
-        <PackageReference Include="System.Security.Cryptography.Pkcs" />
+        <!-- Lifts the transitive dependency of Microsoft.Data.SqlClient to a version without GHSA-jhxf-6qff-p2jg -->
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
     </ItemGroup>
 
 </Project>
