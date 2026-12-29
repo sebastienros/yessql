@@ -46,6 +46,32 @@ namespace YesSql.Tests
         }
 
         [Fact]
+        public async Task ShouldUseCaseInsensitiveCollation()
+        {
+            await SavePersonsByAgeAsync("\u00C9lan", "elan", "ELAN");
+
+            var dialect = new SqlServerDialect { CaseInsensitiveCollation = "Latin1_General_100_CI_AI" };
+
+            // The default collation does not ignore the accents, this one does.
+            Assert.Equal(2, await CountNamesStartingWithAsync(new SqlServerDialect(), "ela", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(3, await CountNamesStartingWithAsync(dialect, "ela", StringComparison.OrdinalIgnoreCase));
+
+            Assert.Equal(1, await CountNamesStartingWithAsync(dialect, "ela", StringComparison.Ordinal));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("Latin1_General_100_CI_AI or 1=1")]
+        [InlineData("Latin1_General_100_CI_AI;")]
+        [InlineData("Latin1_General_100_CI_AI'")]
+        [InlineData("Latin1_General_100_CI_AI--")]
+        public void ShouldRejectInvalidCollation(string collation)
+        {
+            Assert.ThrowsAny<ArgumentException>(() => new SqlServerDialect { CaseInsensitiveCollation = collation });
+        }
+
+        [Fact]
         public async Task ShouldSeedExistingIds()
         {
             var configuration = new Configuration().UseSqlServer(ConnectionStringBuilder.ConnectionString, "BobaFett").SetTablePrefix("Store1").UseBlockIdGenerator();

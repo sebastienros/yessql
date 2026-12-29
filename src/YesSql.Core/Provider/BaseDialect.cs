@@ -151,6 +151,25 @@ namespace YesSql.Provider
             return value + (negate ? " not " : " ") + likeOperator + " " + pattern + (match == StringMatch.Like ? "" : " escape '!'");
         }
 
+        /// <summary>
+        /// Throws if a name can't be the one of a collation, since it is part of the SQL and can't be a parameter.
+        /// </summary>
+        /// <returns>The <paramref name="collation"/>.</returns>
+        protected static string ValidateCollation(string collation)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(collation);
+
+            foreach (var c in collation)
+            {
+                if (!char.IsAsciiLetterOrDigit(c) && c != '_')
+                {
+                    throw new ArgumentException($"The collation '{collation}' can only contain letters, digits and underscores.", nameof(collation));
+                }
+            }
+
+            return collation;
+        }
+
         public virtual string CreateTableString => "create table";
 
         public virtual bool HasDataTypeInIdentityColumn => false;

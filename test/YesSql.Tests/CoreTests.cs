@@ -2159,7 +2159,23 @@ namespace YesSql.Tests
             Assert.Throws<NotSupportedException>(() => session.QueryIndex<PersonByAge>(x => x.Name.Contains("a", (StringComparison)42)));
         }
 
-        private async Task SavePersonsByAgeAsync(params string[] names)
+        /// <summary>
+        /// Counts the persons whose name starts with a text, using a specific dialect.
+        /// </summary>
+        protected async Task<int> CountNamesStartingWithAsync(ISqlDialect dialect, string text, StringComparison comparison)
+        {
+            var configuration = CreateConfiguration();
+            configuration.SqlDialect = dialect;
+
+            using var store = await StoreFactory.CreateAndInitializeAsync(configuration);
+            store.RegisterIndexes<PersonAgeIndexProvider>();
+
+            await using var session = store.CreateSession();
+
+            return await session.QueryIndex<PersonByAge>(x => x.Name.StartsWith(text, comparison)).CountAsync();
+        }
+
+        protected async Task SavePersonsByAgeAsync(params string[] names)
         {
             _store.RegisterIndexes<PersonAgeIndexProvider>();
 

@@ -39,6 +39,8 @@ namespace YesSql.Provider.SqlServer
             {DbType.String, "NVARCHAR(255)"},
         };
 
+        private readonly string _caseInsensitiveCollation = "Latin1_General_100_CI_AS";
+
         static SqlServerDialect()
         {
             _propertyTypes = new Dictionary<Type, DbType>()
@@ -101,6 +103,23 @@ namespace YesSql.Provider.SqlServer
             //Methods.Add("day", new TemplateFunction("datepart(day, {0})"));
             //Methods.Add("month", new TemplateFunction("datepart(month, {0})"));
             //Methods.Add("year", new TemplateFunction("datepart(year, {0})"));
+        }
+
+        /// <summary>
+        /// Gets the collation used by the filters ignoring the case with a <see cref="StringComparison"/>.
+        /// </summary>
+        /// <remarks>
+        /// It has to be case-insensitive, which is not verified. It also defines whether the accents are ignored, e.g. they are
+        /// with <c>Latin1_General_100_CI_AI</c>.
+        /// </remarks>
+        /// <value>
+        /// The default value is <c>Latin1_General_100_CI_AS</c>.
+        /// </value>
+        /// <exception cref="ArgumentException">The name is empty or contains other characters than letters, digits and underscores.</exception>
+        public string CaseInsensitiveCollation
+        {
+            get => _caseInsensitiveCollation;
+            init => _caseInsensitiveCollation = ValidateCollation(value);
         }
 
         /// <inheritdoc />
@@ -295,7 +314,7 @@ namespace YesSql.Provider.SqlServer
         /// for the column and the parameter. Collations before version 100, like the default one, ignore emojis.
         /// </remarks>
         public override string GetMatchCondition(string value, string parameterName, StringMatch match, bool ignoreCase, bool negate)
-            => GetLikeCondition(value, "like", parameterName + (ignoreCase ? " collate Latin1_General_100_CI_AS" : " collate Latin1_General_BIN2"), match, negate);
+            => GetLikeCondition(value, "like", parameterName + " collate " + (ignoreCase ? _caseInsensitiveCollation : "Latin1_General_BIN2"), match, negate);
 
         /// <inheritdoc />
         /// <remarks>SQL Server also supports sets of characters between brackets.</remarks>

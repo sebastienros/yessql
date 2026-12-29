@@ -40,6 +40,8 @@ namespace YesSql.Provider.MySql
             {DbType.String, "varchar(255)"},
         };
 
+        private readonly string _caseInsensitiveCollation = "utf8mb4_unicode_520_ci";
+
         static MySqlDialect()
         {
             _propertyTypes = new Dictionary<Type, DbType>()
@@ -96,6 +98,23 @@ namespace YesSql.Provider.MySql
             Methods.Add("now", new TemplateFunction("UTC_TIMESTAMP()"));
         }
 
+        /// <summary>
+        /// Gets the collation used by the filters ignoring the case with a <see cref="StringComparison"/>.
+        /// </summary>
+        /// <remarks>
+        /// It has to be a case-insensitive collation of <c>utf8mb4</c>, which is not verified. It also defines whether the accents
+        /// are ignored, e.g. they aren't with <c>utf8mb4_0900_as_ci</c>, which requires MySQL 8.
+        /// </remarks>
+        /// <value>
+        /// The default value is <c>utf8mb4_unicode_520_ci</c>.
+        /// </value>
+        /// <exception cref="ArgumentException">The name is empty or contains other characters than letters, digits and underscores.</exception>
+        public string CaseInsensitiveCollation
+        {
+            get => _caseInsensitiveCollation;
+            init => _caseInsensitiveCollation = ValidateCollation(value);
+        }
+
         /// <inheritdoc />
         public override string Name => "MySql";
 
@@ -130,7 +149,7 @@ namespace YesSql.Provider.MySql
         /// for the column and the parameter. Older collations like <c>utf8mb4_general_ci</c> consider that all the emojis are equal.
         /// </remarks>
         public override string GetMatchCondition(string value, string parameterName, StringMatch match, bool ignoreCase, bool negate)
-            => GetLikeCondition(value, "like", parameterName + (ignoreCase ? " collate utf8mb4_unicode_520_ci" : " collate utf8mb4_bin"), match, negate);
+            => GetLikeCondition(value, "like", parameterName + " collate " + (ignoreCase ? _caseInsensitiveCollation : "utf8mb4_bin"), match, negate);
 
         /// <inheritdoc />
         public override string GetTypeName(DbType dbType, int? length, byte? precision, byte? scale)
