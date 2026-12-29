@@ -310,7 +310,7 @@ namespace YesSql.Services
             };
 
 
-            MethodMappings[typeof(DefaultQueryExtensions).GetMethod("IsLike")] = static (query, builder, dialect, expression) =>
+            MethodMappings[typeof(DefaultQueryExtensions).GetMethod("IsLike", new Type[] { typeof(string), typeof(string) })] = static (query, builder, dialect, expression) =>
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Arguments[0]);
@@ -321,7 +321,7 @@ namespace YesSql.Services
                 builder.Append(")");
             };
 
-            MethodMappings[typeof(DefaultQueryExtensions).GetMethod("IsNotLike")] = static (query, builder, dialect, expression) =>
+            MethodMappings[typeof(DefaultQueryExtensions).GetMethod("IsNotLike", new Type[] { typeof(string), typeof(string) })] = static (query, builder, dialect, expression) =>
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Arguments[0]);
@@ -332,7 +332,7 @@ namespace YesSql.Services
                 builder.Append(")");
             };
 
-            MethodMappings[typeof(DefaultQueryExtensions).GetMethod("NotContains")] = static (query, builder, dialect, expression) =>
+            MethodMappings[typeof(DefaultQueryExtensions).GetMethod("NotContains", new Type[] { typeof(string), typeof(string) })] = static (query, builder, dialect, expression) =>
             {
                 builder.Append("(");
                 query.ConvertFragment(builder, expression.Arguments[0]);
@@ -342,6 +342,21 @@ namespace YesSql.Services
                 query._queryState._sqlBuilder.Parameters[query._queryState._lastParameterName] = "%" + parameter.ToString() + "%";
                 builder.Append(")");
             };
+
+            foreach (var textType in new Type[] { typeof(string), typeof(char) })
+            {
+                var parameterTypes = new Type[] { textType, typeof(StringComparison) };
+
+                MapStringMatch(typeof(string).GetMethod(nameof(string.Contains), parameterTypes), StringMatch.Contains);
+                MapStringMatch(typeof(string).GetMethod(nameof(string.StartsWith), parameterTypes), StringMatch.StartsWith);
+                MapStringMatch(typeof(string).GetMethod(nameof(string.EndsWith), parameterTypes), StringMatch.EndsWith);
+            }
+
+            var extensionParameterTypes = new Type[] { typeof(string), typeof(string), typeof(StringComparison) };
+
+            MapStringMatch(typeof(DefaultQueryExtensions).GetMethod(nameof(DefaultQueryExtensions.NotContains), extensionParameterTypes), StringMatch.Contains, negate: true);
+            MapStringMatch(typeof(DefaultQueryExtensions).GetMethod(nameof(DefaultQueryExtensions.IsLike), extensionParameterTypes), StringMatch.Like);
+            MapStringMatch(typeof(DefaultQueryExtensions).GetMethod(nameof(DefaultQueryExtensions.IsNotLike), extensionParameterTypes), StringMatch.Like, negate: true);
 
             MethodMappings[typeof(DefaultQueryExtensions).GetMethod("IsIn")] =
                 static (query, builder, dialect, expression) => InValues(query, builder, dialect, expression, false);
@@ -372,6 +387,149 @@ namespace YesSql.Services
                 {
                     InFilter(query, builder, dialect, expression, true, expression.Arguments[1], null);
                 };
+        }
+
+        /// <summary>
+        /// Maps a method with a <see cref="StringComparison"/> as its last argument.
+        /// </summary>
+        private static void MapStringMatch(MethodInfo method, StringMatch match, bool negate = false)
+        {
+            // StartsWith and EndsWith only have an overload for a char since .NET 11.
+            if (method == null)
+            {
+                return;
+            }
+
+            MethodMappings[method] = (query, builder, dialect, expression) =>
+            {
+                // The value to filter is the first argument of the extension methods.
+                var (value, text, comparison) = expression.Object != null
+                    ? (expression.Object, expression.Arguments[0], expression.Arguments[1])
+                    : (expression.Arguments[0], expression.Arguments[1], expression.Arguments[2]);
+
+                StringMatchFilter(query, builder, dialect, value, text, comparison, match, negate);
+            };
+        }
+
+        private static void StringMatchFilter(DefaultQuery query, IStringBuilder builder, ISqlDialect dialect, Expression value, Expression text, Expression comparison, StringMatch match, bool negate)
+        {
+            if (dialect is not IStringComparisonDialect comparisonDialect)
+            {
+                throw new NotSupportedException($"The dialect '{dialect.Name}' doesn't support filters with a StringComparison.");
+            }
+
+            var ignoreCase = query.IgnoresCase(comparison);
+
+            string valueSql;
+            var valueBuilder = new RentedStringBuilder(Store.SmallBufferSize);
+
+            try
+            {
+                query.ConvertFragment(valueBuilder, value);
+                valueSql = valueBuilder.ToString();
+            }
+            finally
+            {
+                valueBuilder.Dispose();
+            }
+
+            var parameterName = query.AddMatchPattern(text, x => comparisonDialect.GetMatchPattern(x, match, ignoreCase));
+
+            builder.Append("(");
+            builder.Append(comparisonDialect.GetMatchCondition(valueSql, parameterName, match, ignoreCase, negate));
+            builder.Append(")");
+        }
+
+        /// <summary>
+        /// Returns whether a <see cref="StringComparison"/> ignores the case, which is the only part of it that is used
+        /// since the database doesn't know about the cultures of .NET.
+        /// </summary>
+        private bool IgnoresCase(Expression expression)
+        {
+            if (_queryState._trackParameterBindings && InstanceValueFinder.Find(expression))
+            {
+                throw new NotSupportedException("The StringComparison of a filter has to be a literal in a compiled query, as the SQL is not generated again when it is reused.");
+            }
+
+            var comparison = (StringComparison)GetExpressionValue(expression);
+
+            return comparison switch
+            {
+                StringComparison.CurrentCulture or StringComparison.InvariantCulture or StringComparison.Ordinal => false,
+                StringComparison.CurrentCultureIgnoreCase or StringComparison.InvariantCultureIgnoreCase or StringComparison.OrdinalIgnoreCase => true,
+                _ => throw new NotSupportedException($"Not supported string comparison: {comparison}"),
+            };
+        }
+
+        /// <summary>
+        /// Adds a parameter with the pattern of a text to match, and returns its name.
+        /// </summary>
+        private string AddMatchPattern(Expression text, Func<string, string> getPattern)
+        {
+            if (IndexParameterFinder.Find(text))
+            {
+                throw new NotSupportedException("The text to match in a filter with a StringComparison can't be based on a column.");
+            }
+
+            if (_queryState._trackParameterBindings)
+            {
+                // A property of the compiled query is evaluated again every time it is reused, and so is its pattern.
+                if (text is MemberExpression { Expression: null or ConstantExpression } memberExpression)
+                {
+                    var name = GetParameterName(_queryState._sqlBuilder.Parameters.Count);
+
+                    _queryState._parameterBindings ??= new List<Action<object, ISqlBuilder>>();
+                    _queryState._parameterBindings.Add((o, sqlBuilder) =>
+                    {
+                        var value = memberExpression.Member is FieldInfo field
+                            ? field.GetValue(o)
+                            : ((PropertyInfo)memberExpression.Member).GetValue(o);
+
+                        sqlBuilder.Parameters[name] = GetPattern(value);
+                    });
+                }
+                else if (InstanceValueFinder.Find(text))
+                {
+                    throw new NotSupportedException("The text to match in a filter with a StringComparison has to be a literal or a property of the query in a compiled query, as other expressions are not evaluated again when it is reused.");
+                }
+            }
+
+            return AddParameterValue(GetPattern(EvaluateText(text)));
+
+            string GetPattern(object value)
+            {
+                value = _dialect.TryConvert(value);
+
+                return value == null
+                    ? throw new ArgumentNullException(nameof(text), "The text to match in a filter with a StringComparison can't be null.")
+                    : getPattern(Convert.ToString(value, CultureInfo.InvariantCulture));
+            }
+
+            // Conversions are not ignored, as they can change the value, e.g. from a StringValues.
+            static object EvaluateText(Expression expression) => expression is ConstantExpression or MemberExpression
+                ? GetExpressionValue(expression)
+                : Expression.Lambda(expression).Compile().DynamicInvoke();
+        }
+
+        /// <summary>
+        /// Detects whether an expression is based on the index of the predicate.
+        /// </summary>
+        private sealed class IndexParameterFinder : ExpressionVisitor
+        {
+            private bool _found;
+
+            public static bool Find(Expression expression)
+            {
+                var finder = new IndexParameterFinder();
+                finder.Visit(expression);
+                return finder._found;
+            }
+
+            protected override Expression VisitParameter(ParameterExpression node)
+            {
+                _found |= typeof(IIndex).IsAssignableFrom(node.Type);
+                return base.VisitParameter(node);
+            }
         }
 
         private static void InValues(DefaultQuery query, IStringBuilder builder, ISqlDialect dialect, MethodCallExpression expression, bool negate)
@@ -2541,6 +2699,39 @@ namespace YesSql.Services
         /// Whether the value doesn't contain the specified text.
         /// </summary>
         public static bool NotContains(this string source, string text)
+        {
+            return false;
+        }
+
+        /// <summary>
+        /// Whether the value matches the specified SQL filter with `%`, considering the case or not whatever the default of the database is.
+        /// </summary>
+        /// <param name="source">The value to match.</param>
+        /// <param name="filter">The SQL filter.</param>
+        /// <param name="comparisonType">Whether the case is ignored. The culture is not used.</param>
+        public static bool IsLike(this string source, string filter, StringComparison comparisonType)
+        {
+            return false;
+        }
+
+        /// <summary>
+        /// Whether the value doesn't match the specified SQL filter with `%`, considering the case or not whatever the default of the database is.
+        /// </summary>
+        /// <param name="source">The value to match.</param>
+        /// <param name="filter">The SQL filter.</param>
+        /// <param name="comparisonType">Whether the case is ignored. The culture is not used.</param>
+        public static bool IsNotLike(this string source, string filter, StringComparison comparisonType)
+        {
+            return false;
+        }
+
+        /// <summary>
+        /// Whether the value doesn't contain the specified text, considering the case or not whatever the default of the database is.
+        /// </summary>
+        /// <param name="source">The value to match.</param>
+        /// <param name="text">The text to find, in which `%` and `_` are matched literally.</param>
+        /// <param name="comparisonType">Whether the case is ignored. The culture is not used.</param>
+        public static bool NotContains(this string source, string text, StringComparison comparisonType)
         {
             return false;
         }

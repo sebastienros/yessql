@@ -22,6 +22,8 @@ namespace YesSql.Tests
 
         protected override string DecimalColumnDefinitionFormatString => "decimal({0}, {1})";
 
+        protected override string[] Collations => [" collate utf8mb4_general_ci", " collate utf8mb4_bin", " collate utf8mb4_turkish_ci", " character set latin1"];
+
         public MySqlTests(MySqlContainerFixture fixture, ITestOutputHelper output) : base(output)
         {
             _fixture = fixture;
@@ -39,6 +41,32 @@ namespace YesSql.Tests
 
         protected override string GetIndexColumnsSql(string table, string indexName)
             => $"SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{table}' AND INDEX_NAME = '{indexName}' ORDER BY SEQ_IN_INDEX";
+
+        [Fact]
+        public async Task ShouldUseCaseInsensitiveCollation()
+        {
+            await SavePersonsByAgeAsync("\u00C9lan", "elan", "ELAN");
+
+            var dialect = new MySqlDialect { CaseInsensitiveCollation = "utf8mb4_0900_as_ci" };
+
+            // The default collation ignores the accents, this one does not.
+            Assert.Equal(3, await CountNamesStartingWithAsync(new MySqlDialect(), "ela", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(2, await CountNamesStartingWithAsync(dialect, "ela", StringComparison.OrdinalIgnoreCase));
+
+            Assert.Equal(1, await CountNamesStartingWithAsync(dialect, "ela", StringComparison.Ordinal));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("utf8mb4_0900_as_ci or 1=1")]
+        [InlineData("utf8mb4_0900_as_ci;")]
+        [InlineData("utf8mb4_0900_as_ci'")]
+        [InlineData("utf8mb4_0900_as_ci--")]
+        public void ShouldRejectInvalidCollation(string collation)
+        {
+            Assert.ThrowsAny<ArgumentException>(() => new MySqlDialect { CaseInsensitiveCollation = collation });
+        }
 
         [Fact]
         public async Task ForeignKeyOfIndexesMustBe_DeleteCascated()

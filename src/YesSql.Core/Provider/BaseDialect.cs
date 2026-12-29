@@ -10,7 +10,7 @@ namespace YesSql.Provider
     /// <summary>
     /// Used to create custom dialects.
     /// </summary>
-    public abstract class BaseDialect : ISqlDialect
+    public abstract class BaseDialect : ISqlDialect, IStringComparisonDialect
     {
         public readonly Dictionary<string, ISqlFunction> Methods = new(StringComparer.OrdinalIgnoreCase);
 
@@ -104,6 +104,70 @@ namespace YesSql.Provider
         public virtual string NotInSelectOperator(string values)
         {
             return " NOT IN (" + values + ") ";
+        }
+
+        /// <inheritdoc />
+        public virtual string GetMatchPattern(string text, StringMatch match, bool ignoreCase)
+        {
+            return match switch
+            {
+                StringMatch.Contains => "%" + EscapeLikePattern(text) + "%",
+                StringMatch.StartsWith => EscapeLikePattern(text) + "%",
+                StringMatch.EndsWith => "%" + EscapeLikePattern(text),
+                _ => text,
+            };
+        }
+
+        /// <summary>
+        /// Escapes the wildcards of a text with the <c>!</c> character, for them to be matched literally by the <c>LIKE</c> operator.
+        /// </summary>
+        /// <remarks>
+        /// The backslash isn't used since the default escape character and its representation in SQL depend on the database.
+        /// </remarks>
+        protected virtual string EscapeLikePattern(string text)
+        {
+            return text
+                .Replace("!", "!!")
+                .Replace("%", "!%")
+                .Replace("_", "!_");
+        }
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// By default <c>LIKE</c> is expected to be case-sensitive, and the case is ignored by comparing upper case strings.
+        /// </remarks>
+        public virtual string GetMatchCondition(string value, string parameterName, StringMatch match, bool ignoreCase, bool negate)
+        {
+            return ignoreCase
+                ? GetLikeCondition($"upper({value})", "like", $"upper({parameterName})", match, negate)
+                : GetLikeCondition(value, "like", parameterName, match, negate);
+        }
+
+        /// <summary>
+        /// Returns the SQL of a <c>LIKE</c> condition, with the escape character of <see cref="EscapeLikePattern"/> if the pattern uses it.
+        /// </summary>
+        protected static string GetLikeCondition(string value, string likeOperator, string pattern, StringMatch match, bool negate)
+        {
+            return value + (negate ? " not " : " ") + likeOperator + " " + pattern + (match == StringMatch.Like ? "" : " escape '!'");
+        }
+
+        /// <summary>
+        /// Throws if a name can't be the one of a collation, since it is part of the SQL and can't be a parameter.
+        /// </summary>
+        /// <returns>The <paramref name="collation"/>.</returns>
+        protected static string ValidateCollation(string collation)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(collation);
+
+            foreach (var c in collation)
+            {
+                if (!char.IsAsciiLetterOrDigit(c) && c != '_')
+                {
+                    throw new ArgumentException($"The collation '{collation}' can only contain letters, digits and underscores.", nameof(collation));
+                }
+            }
+
+            return collation;
         }
 
         public virtual string CreateTableString => "create table";

@@ -18,6 +18,8 @@ namespace YesSql.Tests
 
         protected override string DecimalColumnDefinitionFormatString => "NUMERIC";
 
+        protected override string[] Collations => [" collate nocase", " collate binary"];
+
         public SqliteTests(ITestOutputHelper output) : base(output)
         {
         }

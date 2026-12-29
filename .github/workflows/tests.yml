@@ -17,19 +17,13 @@ jobs:
         include:
           - name: Sqlite
             filter: YesSql.Tests.SqliteTests
-            framework: net8.0
-          - name: Sqlite
-            filter: YesSql.Tests.SqliteTests
             framework: net10.0
           - name: Sqlite
             filter: YesSql.Tests.SqliteTests
             framework: net11.0
           - name: Sqlite Legacy Identity
             filter: YesSql.Tests.SqliteLegacyIdentityTests
-            framework: net8.0
-          - name: Telemetry
-            filter: YesSql.Tests.TelemetryTests
-            framework: net8.0
+            framework: net10.0
           - name: Telemetry
             filter: YesSql.Tests.TelemetryTests
             framework: net10.0
@@ -41,7 +35,6 @@ jobs:
     - uses: actions/setup-dotnet@v5
       with:
         dotnet-version: |
-          8.0.x
           10.0.x
           11.0.x
     - name: Build
@@ -69,22 +62,18 @@ jobs:
         include:
           - name: PostgresQL
             filter: YesSql.Tests.PostgreSqlTests
-            framework: net8.0
-          - name: PostgresQL
-            filter: YesSql.Tests.PostgreSqlTests
             framework: net10.0
           - name: PostgresQL
             filter: YesSql.Tests.PostgreSqlTests
             framework: net11.0
           - name: PostgresQL Legacy Identity - No Schema
             filter: YesSql.Tests.PostgreSqlLegacyIdentityTests
-            framework: net8.0
+            framework: net10.0
     steps:
     - uses: actions/checkout@v6
     - uses: actions/setup-dotnet@v5
       with:
         dotnet-version: |
-          8.0.x
           10.0.x
           11.0.x
     - name: Build
@@ -108,13 +97,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [ net8.0, net10.0, net11.0 ]
+        framework: [ net10.0, net11.0 ]
     steps:
     - uses: actions/checkout@v6
     - uses: actions/setup-dotnet@v5
       with:
         dotnet-version: |
-          8.0.x
           10.0.x
           11.0.x
     - name: Build
@@ -125,7 +113,7 @@ jobs:
   sqlserver:
     runs-on: ubuntu-latest
     env:
-      SQLSERVER_2019_CONNECTION_STRING: Server=localhost;Database=tempdb;User Id=sa;Password=Password12!;Encrypt=false;
+      SQLSERVER_CONNECTION_STRING: Server=localhost;Database=tempdb;User Id=sa;Password=Password12!;Encrypt=false;
     services:
       mssql:
         image: mcr.microsoft.com/mssql/server:2019-latest
@@ -137,13 +125,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [ net8.0, net10.0, net11.0 ]
+        framework: [ net10.0, net11.0 ]
     steps:
     - uses: actions/checkout@v6
     - uses: actions/setup-dotnet@v5
       with:
         dotnet-version: |
-          8.0.x
           10.0.x
           11.0.x
     - name: Build
