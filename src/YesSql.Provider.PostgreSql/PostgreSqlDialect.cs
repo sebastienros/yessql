@@ -126,7 +126,7 @@ namespace YesSql.Provider.PostgreSql
         public override string LikeOperator => CaseInsensitiveLike ? " ilike " : base.LikeOperator;
 
         /// <inheritdoc />
-        public override string NotLikeOperator => CaseInsensitiveLike ? " not ilike " : base.LikeOperator;
+        public override string NotLikeOperator => CaseInsensitiveLike ? " not ilike " : base.NotLikeOperator;
 
         /// <inheritdoc />
         public override string InOperator(string values) => " = any(array[" + values + "])";
