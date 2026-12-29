@@ -113,7 +113,7 @@ jobs:
   sqlserver:
     runs-on: ubuntu-latest
     env:
-      SQLSERVER_2019_CONNECTION_STRING: Server=localhost;Database=tempdb;User Id=sa;Password=Password12!;Encrypt=false;
+      SQLSERVER_CONNECTION_STRING: Server=localhost;Database=tempdb;User Id=sa;Password=Password12!;Encrypt=false;
     services:
       mssql:
         image: mcr.microsoft.com/mssql/server:2019-latest
