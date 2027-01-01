@@ -278,9 +278,21 @@ namespace YesSql
         public async Task ResetAsync()
         {
             CheckDisposed();
+            EnterAsyncExecution();
 
-            await ReleaseTransactionAsync();
-            await ReleaseConnectionAsync();
+            try
+            {
+                _cancel = true;
+                _save = false;
+
+                await CommitOrRollbackTransactionAsync(CancellationToken.None);
+
+                _cancel = false;
+            }
+            finally
+            {
+                ExitAsyncExecution();
+            }
         }
 
         private static void DetachInternal(object entity, SessionState state)
