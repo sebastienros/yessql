@@ -99,6 +99,21 @@ namespace YesSql.Tests.CompiledQueries
         }
     }
 
+    public class PersonByNameNoTrackingQuery : ICompiledQuery<Person>
+    {
+        public PersonByNameNoTrackingQuery(string name)
+        {
+            Name = name;
+        }
+
+        public string Name { get; }
+
+        public Expression<Func<IQuery<Person>, IQuery<Person>>> Query()
+        {
+            return query => query.With<PersonByName>(x => x.SomeName == Name).AsNoTracking();
+        }
+    }
+
     public class PersonByAgeSkipDeduplicationQuery : ICompiledQuery<Person>
     {
         public PersonByAgeSkipDeduplicationQuery(int age)

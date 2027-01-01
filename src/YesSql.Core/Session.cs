@@ -630,7 +630,7 @@ namespace YesSql
 
                 Array.Sort(positions, sortedDocuments);
 
-                return Get<T>(sortedDocuments, collection)
+                return Get<T>(sortedDocuments, collection, withTracking: true)
                     .ToArray();
             }
             catch
@@ -641,19 +641,20 @@ namespace YesSql
             }
         }
 
-        internal IEnumerable<T> Get<T>(IEnumerable<Document> documents, string collection) where T : class
+        internal IEnumerable<T> Get<T>(IEnumerable<Document> documents, string collection, bool withTracking) where T : class
         {
             var defaultAccessor = _store.GetIdAccessor(typeof(T));
             var typeName = Store.TypeNames[typeof(T)];
 
             var state = GetState(collection);
+            var track = _withTracking && withTracking;
 
             // Are all the objects already in cache?
             foreach (var document in documents)
             {
                 YesSqlStatistics.Add(_statistics, YesSqlStatistics.Counter.DocumentsRead);
 
-                if (_withTracking && state.IdentityMap.TryGetEntityById(document.Id, out var entity))
+                if (track && state.IdentityMap.TryGetEntityById(document.Id, out var entity))
                 {
                     yield return (T)entity;
                 }
@@ -686,7 +687,7 @@ namespace YesSql
 
                     accessor?.Set(item, document.Id);
 
-                    if (_withTracking)
+                    if (track)
                     {
                         // track the loaded object.
                         state.IdentityMap.AddEntity(document.Id, item);

@@ -48,6 +48,7 @@ namespace YesSql.Services
         internal CompositeNode _currentPredicate; // the current predicate when Any() or All() is called
         public bool _processed = false;
         public bool _deduplicate = true;
+        internal bool _withTracking = true; // whether loaded documents are read from and added to the session identity map
         internal bool _noIndexOptimizations; // whether the query ignores what its indexes declare
         internal bool _filtersDocumentType; // whether the query only returns documents of _documentType, instead of any type
         public Type _documentType; // the type of the documents a query returns, set by For<T>
@@ -150,6 +151,7 @@ namespace YesSql.Services
             clone._currentPredicate = (CompositeNode)_predicate.Clone();
             clone._predicate = clone._currentPredicate;
             clone._deduplicate = _deduplicate;
+            clone._withTracking = _withTracking;
             clone._noIndexOptimizations = _noIndexOptimizations;
             clone._filtersDocumentType = _filtersDocumentType;
             clone._documentType = _documentType;
@@ -1865,7 +1867,7 @@ namespace YesSql.Services
                         }
 
                         // Clone documents returned from ProduceAsync as they might be shared across sessions
-                        return _query._session.Get<T>([document.Clone()], _query._collection).FirstOrDefault();
+                        return _query._session.Get<T>([document.Clone()], _query._collection, _query._queryState._withTracking).FirstOrDefault();
                     }
                 }
                 catch
@@ -2019,7 +2021,7 @@ namespace YesSql.Services
                             // query gating), so they don't need to be cloned.
                             items = documents.Count == 0
                                 ? []
-                                : _query._session.Get<T>(documents, _query._collection).ToList();
+                                : _query._session.Get<T>(documents, _query._collection, _query._queryState._withTracking).ToList();
                         }
                         catch (Exception exception)
                         {
@@ -2301,6 +2303,12 @@ namespace YesSql.Services
             {
                 _query._queryState._noIndexOptimizations = true;
                 return new Query<T>(_query);
+            }
+
+            IQuery<T> IQuery<T>.AsNoTracking()
+            {
+                _query._queryState._withTracking = false;
+                return this;
             }
         }
 
@@ -2637,6 +2645,12 @@ namespace YesSql.Services
             {
                 _query.Bind<TIndex>();
                 _query.ThenByRandom();
+                return this;
+            }
+
+            IQuery<T, TIndex> IQuery<T, TIndex>.AsNoTracking()
+            {
+                _query._queryState._withTracking = false;
                 return this;
             }
         }
