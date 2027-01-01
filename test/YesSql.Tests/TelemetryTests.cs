@@ -393,6 +393,27 @@ namespace YesSql.Tests
         }
 
         [Fact]
+        public async Task ShouldTraceRollbackOnResetAsync()
+        {
+            using var telemetry = new TelemetryCollector();
+
+            await using (var session = _store.CreateSession())
+            {
+                await session.SaveAsync(new Person { Firstname = "RolledBack" });
+                await session.FlushAsync();
+
+                await session.ResetAsync();
+            }
+
+            Assert.Single(telemetry.DbSpans, x => (string)x.GetTagItem("db.operation.name") == "ROLLBACK");
+
+            await using (var session = _store.CreateSession())
+            {
+                Assert.Equal(0, await session.Query<Person>().CountAsync());
+            }
+        }
+
+        [Fact]
         public async Task ShouldDescribeFlushes()
         {
             await using (var session = _store.CreateSession())

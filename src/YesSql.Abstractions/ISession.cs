@@ -101,7 +101,9 @@ namespace YesSql
         Task CancelAsync();
 
         /// <summary>
-        /// Resets the state of the current <see cref="ISession"/> by canceling any pending operations, closing the transaction, putting it back in a usable default state.
+        /// Resets the state of the current <see cref="ISession"/> by discarding pending operations, rolling back any
+        /// active transaction, closing the connection, clearing the canceled state, and putting the session back in a
+        /// usable default state. Session-scoped index registrations and lifetime statistics are preserved.
         /// </summary>
         Task ResetAsync();
 

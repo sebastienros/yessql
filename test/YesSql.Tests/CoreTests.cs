@@ -4310,6 +4310,108 @@ namespace YesSql.Tests
         }
 
         [Fact]
+        public virtual async Task ResetAsyncShouldClearCancelStateAndAllowSaving()
+        {
+            await using (var session = _store.CreateSession())
+            {
+                await session.SaveAsync(new Circle { Radius = 10 });
+                await session.CancelAsync();
+
+                await session.ResetAsync();
+
+                await session.SaveAsync(new Circle { Radius = 20 });
+                await session.SaveChangesAsync();
+            }
+
+            await using (var session = _store.CreateSession())
+            {
+                var circle = Assert.Single(await session.Query().For<Circle>().ListAsync());
+                Assert.Equal(20, circle.Radius);
+            }
+        }
+
+        [Fact]
+        public virtual async Task ResetAsyncShouldRollbackActiveFlushedTransaction()
+        {
+            await using (var session = _store.CreateSession())
+            {
+                await session.SaveAsync(new Circle { Radius = 10 });
+                await session.FlushAsync();
+
+                await session.ResetAsync();
+
+                await session.SaveAsync(new Circle { Radius = 20 });
+                await session.SaveChangesAsync();
+            }
+
+            await using (var session = _store.CreateSession())
+            {
+                var circle = Assert.Single(await session.Query().For<Circle>().ListAsync());
+                Assert.Equal(20, circle.Radius);
+            }
+        }
+
+        [Fact]
+        public virtual async Task ResetAsyncShouldResetSaveFlagAfterCommit()
+        {
+            await using (var session = _store.CreateSession())
+            {
+                await session.SaveAsync(new Circle { Radius = 10 });
+                await session.SaveChangesAsync();
+
+                await session.ResetAsync();
+
+                await session.SaveAsync(new Circle { Radius = 20 });
+                await session.FlushAsync();
+                // Disposing without SaveChangesAsync must roll back the new transaction.
+            }
+
+            await using (var session = _store.CreateSession())
+            {
+                var circle = Assert.Single(await session.Query().For<Circle>().ListAsync());
+                Assert.Equal(10, circle.Radius);
+            }
+        }
+
+        [Fact]
+        public virtual async Task ResetAsyncShouldPreserveRegisteredIndexesAndStatistics()
+        {
+            await using (var session = _store.CreateSession())
+            {
+                session.RegisterIndexes(new PersonIndexProvider());
+
+                await session.SaveAsync(new Person { Firstname = "Before" });
+                await session.FlushAsync();
+                Assert.Equal(1, session.Statistics.DocumentsInserted);
+
+                await session.CancelAsync();
+                await session.ResetAsync();
+
+                Assert.Equal(1, session.Statistics.DocumentsInserted);
+
+                await session.SaveAsync(new Person { Firstname = "After" });
+                await session.SaveChangesAsync();
+
+                Assert.Equal(2, session.Statistics.DocumentsInserted);
+            }
+
+            await using (var session = _store.CreateSession())
+            {
+                Assert.Equal(0, await session.QueryIndex<PersonByName>(x => x.SomeName == "Before").CountAsync());
+                Assert.Equal(1, await session.QueryIndex<PersonByName>(x => x.SomeName == "After").CountAsync());
+            }
+        }
+
+        [Fact]
+        public virtual async Task ResetAsyncShouldThrowWhenDisposed()
+        {
+            var session = _store.CreateSession();
+            await session.DisposeAsync();
+
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => session.ResetAsync());
+        }
+
+        [Fact]
         public virtual async Task ShouldNotCreateDocumentInCanceledSessions()
         {
             await using (var session = _store.CreateSession())
