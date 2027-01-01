@@ -148,6 +148,16 @@ namespace YesSql
         /// match their declarations.
         /// </summary>
         IQuery<T> NoIndexOptimizations() => this;
+
+        /// <summary>
+        /// Executes the query without tracking the retrieved documents in the session's identity map.
+        /// </summary>
+        /// <remarks>
+        /// Documents already tracked by the session are ignored and deserialized fresh from the database,
+        /// and newly loaded documents are not added to the identity map. Pending changes in the session are
+        /// still flushed before the query executes.
+        /// </remarks>
+        IQuery<T> AsNoTracking() => this;
     }
 
     /// <summary>
@@ -369,5 +379,15 @@ namespace YesSql
         /// Adds a random OrderBy clause.
         /// </summary>
         IQuery<T, TIndex> ThenByRandom();
+
+        /// <summary>
+        /// Executes the query without tracking the retrieved documents in the session's identity map.
+        /// </summary>
+        /// <remarks>
+        /// Documents already tracked by the session are ignored and deserialized fresh from the database,
+        /// and newly loaded documents are not added to the identity map. Pending changes in the session are
+        /// still flushed before the query executes.
+        /// </remarks>
+        new IQuery<T, TIndex> AsNoTracking() => this;
     }
 }

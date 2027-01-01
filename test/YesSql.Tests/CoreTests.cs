@@ -7509,6 +7509,131 @@ namespace YesSql.Tests
         }
 
         [Fact]
+        public async Task AsNoTrackingShouldNotTrackLoadedDocuments()
+        {
+            await SavePersonsAsync("Bill");
+
+            await using (var session = _store.CreateSession())
+            {
+                var first = await session.Query<Person>().AsNoTracking().FirstOrDefaultAsync();
+                var listed = Assert.Single(await session.Query<Person>().AsNoTracking().ListAsync());
+                var streamed = new List<Person>();
+
+                await foreach (var item in session.Query<Person>().AsNoTracking().ToAsyncEnumerable())
+                {
+                    streamed.Add(item);
+                }
+
+                var streamedItem = Assert.Single(streamed);
+
+                Assert.NotSame(first, listed);
+                Assert.NotSame(first, streamedItem);
+                Assert.NotSame(listed, streamedItem);
+
+                var tracked = await session.Query<Person>().FirstOrDefaultAsync();
+                Assert.NotSame(first, tracked);
+
+                first.Firstname = "Changed";
+                await session.SaveChangesAsync();
+            }
+
+            await using (var session = _store.CreateSession())
+            {
+                Assert.Equal("Bill", (await session.Query<Person>().FirstOrDefaultAsync()).Firstname);
+            }
+        }
+
+        [Fact]
+        public async Task AsNoTrackingShouldBypassAlreadyTrackedEntities()
+        {
+            await SavePersonsAsync("Bill");
+
+            await using var session = _store.CreateSession();
+
+            var tracked = await session.Query<Person>().FirstOrDefaultAsync();
+            tracked.Firstname = "Modified";
+
+            var untracked = await session.Query<Person>().AsNoTracking().FirstOrDefaultAsync();
+
+            Assert.NotSame(tracked, untracked);
+            Assert.Equal("Bill", untracked.Firstname);
+            Assert.Equal("Modified", tracked.Firstname);
+            Assert.Same(tracked, await session.Query<Person>().FirstOrDefaultAsync());
+        }
+
+        [Fact]
+        public async Task AsNoTrackingShouldPreserveIndexQueryChaining()
+        {
+            _store.RegisterIndexes<PersonIndexProvider>();
+
+            await SavePersonsAsync("Bill", "Steve");
+
+            await using var session = _store.CreateSession();
+
+            IQuery<Person, PersonByName> query = session.Query<Person, PersonByName>()
+                .AsNoTracking()
+                .Where(x => x.SomeName == "Bill")
+                .OrderBy(x => x.SomeName);
+
+            var first = Assert.Single(await query.ListAsync());
+            var second = await session.Query<Person, PersonByName>(x => x.SomeName == "Bill")
+                .AsNoTracking()
+                .FirstOrDefaultAsync();
+
+            Assert.Equal("Bill", first.Firstname);
+            Assert.NotSame(first, second);
+            Assert.True(session.Import(first));
+        }
+
+        [Fact]
+        public async Task AsNoTrackingShouldApplyToCompiledQueries()
+        {
+            _store.RegisterIndexes<PersonIndexProvider>();
+
+            await SavePersonsAsync("Bill");
+
+            await using var session = _store.CreateSession();
+
+            var compiledNoTracking1 = await session.ExecuteQuery(new PersonByNameNoTrackingQuery("Bill")).FirstOrDefaultAsync();
+            var compiledNoTracking2 = await session.ExecuteQuery(new PersonByNameNoTrackingQuery("Bill")).FirstOrDefaultAsync();
+
+            Assert.NotSame(compiledNoTracking1, compiledNoTracking2);
+
+            var chainedNoTracking = await session.ExecuteQuery(new PersonByNameNoIndexOptimizationsQuery("Bill")).AsNoTracking().FirstOrDefaultAsync();
+            var tracked1 = await session.ExecuteQuery(new PersonByNameNoIndexOptimizationsQuery("Bill")).FirstOrDefaultAsync();
+            var tracked2 = await session.ExecuteQuery(new PersonByNameNoIndexOptimizationsQuery("Bill")).FirstOrDefaultAsync();
+
+            Assert.NotSame(chainedNoTracking, tracked1);
+            Assert.Same(tracked1, tracked2);
+        }
+
+        [Fact]
+        public async Task AsNoTrackingShouldAutoFlushPendingChanges()
+        {
+            await using var session = _store.CreateSession();
+
+            await session.SaveAsync(new Person { Firstname = "Bill" });
+
+            var person = Assert.Single(await session.Query<Person>().AsNoTracking().ListAsync());
+
+            Assert.Equal("Bill", person.Firstname);
+        }
+
+        [Fact]
+        public async Task AsNoTrackingShouldKeepNoTrackingSessionUntracked()
+        {
+            await SavePersonsAsync("Bill");
+
+            await using var session = _store.CreateSession(withTracking: false);
+
+            var first = await session.Query<Person>().AsNoTracking().FirstOrDefaultAsync();
+            var second = await session.Query<Person>().FirstOrDefaultAsync();
+
+            Assert.NotSame(first, second);
+            Assert.True(session.Import(first));
+        }
+
+        [Fact]
         public async Task SkipDeduplicationShouldUseADeferredJoin()
         {
             _store.RegisterIndexes<SingleRecordPersonIndexProvider>();
