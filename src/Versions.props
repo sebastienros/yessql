@@ -5,7 +5,7 @@
       <DapperStrongNamePackageVersion>2.1.100</DapperStrongNamePackageVersion>
       <MicrosoftDataSqlClientPackageVersion>8.0.0</MicrosoftDataSqlClientPackageVersion>
       <MicrosoftBclCryptographyPackageVersion>10.0.16</MicrosoftBclCryptographyPackageVersion>
-      <MySqlConnectorPackageVersion>3.1.0</MySqlConnectorPackageVersion>
+      <MySqlConnectorPackageVersion>3.1.1</MySqlConnectorPackageVersion>
       <MicrosoftDataSqlitePackageVersion>11.0.1</MicrosoftDataSqlitePackageVersion>
       <SQLitePCLRawBundleESqlite3PackageVersion>3.0.5</SQLitePCLRawBundleESqlite3PackageVersion>
       <NpgsqlPackageVersion>11.0.0</NpgsqlPackageVersion>
